@@ -22,7 +22,7 @@ The examples in `src/Example/example.mlx` also use:
 
 - `VerticalModeAtlas`: <https://github.com/JeffreyEarly/vertical-mode-atlas>
 
-`VerticalModeAtlas` is only needed to reproduce the example workflow that uses atlas-derived stratification profiles for Ocean Station PAPA and the Agulhas region. It is not required if you provide your own `N2(z)` function handle.
+`VerticalModeAtlas` is only needed to reproduce the examples that use atlas-derived stratification profiles, including the Northeast Pacific and Agulhas sites. It is not required if you provide your own `N2(z)` function handle.
 
 ## Installation
 
@@ -108,6 +108,53 @@ energyAtFrequencies(z, 'PE',  omegaVector=omegaVector)
 
 Rendered figures from this workflow are included in `img/`.
 
+### Slope and strain spectra
+
+`gmSlopeStrainSpectra` computes the hydrostatic GM reference.
+`nonhydrostaticSlopeStrainSpectra` reads the energy bins of an
+`InternalGravityWaveSpectrum` object after `assignEnergySpectrum`. Both return
+one-component slope and vertical strain spectra on radial, transect, and
+stretched vertical wavenumber axes in rad/m. They also support projections onto
+physical vertical-wavenumber bands in a selected depth window.
+
+To run the side-by-side example from the repository root, load GLOceanKit
+on the path, then evaluate the text script explicitly. MATLAB's `run` gives
+precedence to the existing live script with the same name.
+
+```matlab
+addpath('src')
+eval(fileread('src/Example/example.m'))
+```
+
+To specify the horizontal grid, pass an increasing vector of `nK` angular
+wavenumbers in rad/m as the `KRadial` constructor option. The default grid
+continues to be determined from the stratification.
+
+### Manuscript figure workflows
+
+The revised manuscript figures are available in the companion repository
+[NonHydrostaticInternalWaves](https://github.com/leticiafabre/NonHydrostaticInternalWaves).
+Run the following commands from the toolbox root after adding GLOceanKit, its
+dependencies, and VerticalModeAtlas to the MATLAB path.
+
+```matlab
+addpath('src','src/Example')
+atlasFile = "path/to/VerticalModeAtlas-01.nc";
+models = paperFigureModels(atlasFile=atlasFile);
+paperFigures45(models);
+```
+
+The frequency and horizontal-wavenumber spectra use 128 vertical modes and
+256 radial wavenumbers spanning 2000 km to 100 m. The models and exported
+figures are cached under `data/`.
+
+For the two-band towed slope and strain comparison with Vladoiu et al. (2022),
+run `exampleRestrictedRadial.m`. Its defaults use 128 vertical modes and 300
+radial wavenumbers spanning 100 km to 10 m, display wavelengths from 100 km
+to 50 m, and average GM spectra in ten horizontal bins per decade.
+The optional `atlasFile` variable above also applies to this script.
+`paperCutoffSensitivity.m` reproduces the spectral-support sensitivity analysis.
+
 ## Spectral Functions
 
 The toolbox assigns energy using a spectrum function handle `S(K,j)`. The default workflow uses `generalSpectrum`, which provides tunable slopes in horizontal wavenumber and vertical mode:
@@ -161,7 +208,10 @@ Figures in `img/` show example outputs, including vertical-structure comparisons
 
 ## Testing Status
 
-The files in `src/unitTest/` are currently outdated and should not be treated as the recommended user-facing validation workflow. They are kept as development history and may need updates before being used as a reliable test suite.
+`src/unitTest/TestSlopeStrainSpectra.m` tests the GM and non-hydrostatic slope
+and strain diagnostics. Run it with `runtests` after configuring the toolbox
+and its dependencies. Other tests in `src/unitTest/` may require updates for
+the current API.
 
 ## References
 
