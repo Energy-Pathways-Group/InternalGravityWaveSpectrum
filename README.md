@@ -85,7 +85,7 @@ grid on
 The live script `src/Example/example.mlx` demonstrates the workflow used for comparing three stratification profiles:
 
 - idealized exponential stratification,
-- Ocean Station PAPA, using `N2(z)` from `VerticalModeAtlas`,
+- Northeast Pacific, using `N2(z)` from `VerticalModeAtlas`,
 - Agulhas region, using `N2(z)` from `VerticalModeAtlas`.
 
 The example initializes one `InternalGravityWaveSpectrum` object per stratification, applies the same generalized spectrum to each case, assigns energy to the model, and compares how stratification changes the resulting energy distributions.
