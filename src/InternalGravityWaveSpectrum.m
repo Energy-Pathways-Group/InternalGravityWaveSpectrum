@@ -47,6 +47,7 @@ classdef InternalGravityWaveSpectrum < handle
         h  % size(h_k) = [nModes,nK]
         omega % size(omega_k) = [nModes,nK]       
         zPerMode % [nZ,nModes]        
+        nEVPAtK % Number of vertical eigenvalue grid points used at each K.
         N2atQuadPoints
         Lr2                  
         E
@@ -94,6 +95,7 @@ classdef InternalGravityWaveSpectrum < handle
         %       .latitude                    : latitude in degrees (default = 33)
         %       .nModes                      : number of vertical modes (default = 64)
         %       .nK                          : number of horizontal wavenumbers (default = 64)
+        %       .KRadial                     : optional increasing radial grid in rad/m (nK points)
         %       .shouldForceMonotonicDensity : enforce monotonic N²(z) (default = false)
         %
         % -------------------------------------------------------------------------
@@ -118,6 +120,7 @@ classdef InternalGravityWaveSpectrum < handle
                 options.latitude (1,1) double = 33
                 options.nModes (1,1) double = 64
                 options.nK (1,1) double = 64
+                options.KRadial double {mustBeReal,mustBeFinite,mustBePositive} = []
                 options.shouldForceMonotonicDensity (1,1) logical = false
             end
 
@@ -189,12 +192,15 @@ classdef InternalGravityWaveSpectrum < handle
             % ==================================================
             minOrder = max(2, floor(log10(2*pi / Kmax)));
 
-            %Value for testing
-            %minOrder=2;
-        
-            wavelengthLog = logspace(minOrder, 6, self.nK);
-            self.KRadialLog = fliplr((2*pi) ./ wavelengthLog);
-            self.KRadialLog(1) = 0.5 * self.KRadialLog(1);           
+            if isempty(options.KRadial)
+                wavelengthLog = logspace(minOrder, 6, self.nK);
+                self.KRadialLog = fliplr((2*pi) ./ wavelengthLog);
+                self.KRadialLog(1) = 0.5 * self.KRadialLog(1);
+            else
+                validateattributes(options.KRadial, {'double'}, ...
+                    {'vector', 'numel', self.nK, 'increasing'});
+                self.KRadialLog = options.KRadial(:).';
+            end
            
 
             % ==================================================
@@ -204,25 +210,44 @@ classdef InternalGravityWaveSpectrum < handle
             normalization = Normalization.kConstant;    
             
 
-            for iK = 1:self.nK
-                % First pass: obtain quadrature points
-                im = InternalModesSpectral( ...
-                    N2=self.N2, zIn=[-Lz 0], zOut=zInitial, ...
-                    latitude=self.latitude, nModes=self.nModes);
+            quadratureSolver = InternalModesSpectral( ...
+                N2=self.N2, zIn=[-Lz 0], zOut=[-Lz; 0], ...
+                latitude=self.latitude, nModes=self.nModes);
+            quadratureSolver.upperBoundary = upperBoundary;
+            quadratureSolver.normalization = normalization;
+            refinedQuadratureSolver = [];
+            self.nEVPAtK = zeros(1,self.nK);
 
-                im.upperBoundary = upperBoundary;
-                im.normalization = normalization;  
-    
-                zPerModeLog(:,iK) = im.GaussQuadraturePointsForModesAtWavenumber(...
-                    self.nModes+1,self.KRadialLog(iK));
-    
-                % Second call: recompute modes on quadrature grid for efficiency
+            for iK = 1:self.nK
+                K = self.KRadialLog(iK);
+                nEVP = quadratureSolver.nEVP;
+                try
+                    zPerModeLog(:,iK) = quadratureSolver.GaussQuadraturePointsForModesAtWavenumber(self.nZ, K);
+                catch exception
+                    if ~strcmp(exception.identifier, 'GLOceanKit:NeedMorePoints')
+                        rethrow(exception)
+                    end
+                    % Refine the vertical eigenproblem when its highest
+                    % retained mode has too few resolved quadrature roots.
+                    if isempty(refinedQuadratureSolver)
+                        refinedQuadratureSolver = InternalModesSpectral( ...
+                            N2=self.N2, zIn=[-Lz 0], zOut=[-Lz; 0], ...
+                            latitude=self.latitude, nModes=self.nModes, nEVP=max(2*nEVP, 2*self.nZ+1));
+                        refinedQuadratureSolver.upperBoundary = upperBoundary;
+                        refinedQuadratureSolver.normalization = normalization;
+                    end
+                    zPerModeLog(:,iK) = refinedQuadratureSolver.GaussQuadraturePointsForModesAtWavenumber(self.nZ, K);
+                    nEVP = refinedQuadratureSolver.nEVP;
+                end
+                self.nEVPAtK(iK) = nEVP;
+
+                % Recompute modes on the quadrature grid at the same resolution.
                 im = InternalModesSpectral(...
                     N2=self.N2,zIn=[-Lz 0],zOut=zPerModeLog(:,iK),...
-                    latitude=self.latitude,nModes=self.nModes);
+                    latitude=self.latitude,nModes=self.nModes,nEVP=nEVP);
 
                 [F(:,:,iK),G(:,:,iK),h(:,iK),omega(:,iK)] = ...
-                    im.ModesAtWavenumber(self.KRadialLog(iK));
+                    im.ModesAtWavenumber(K);
     
             end
  
