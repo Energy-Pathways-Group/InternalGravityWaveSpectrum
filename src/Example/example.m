@@ -1,5 +1,7 @@
 %% Vertical Mode Atlas stratification near the Vladoiu et al. survey
-% Requires GLOceanKit, its dependencies, and VerticalModeAtlas on the MATLAB path.
+% Requires the mode solver and its dependencies. The default data source is
+% VerticalModeAtlas. For restricted runs, restrictedRadialOptions.profile
+% can instead supply z, N2, latitude and longitude for the survey cell.
 % From the repository root, run the text script explicitly:
 %   addpath('src'); eval(fileread('src/Example/example.m'));
 % Set useHybridStratification = true for the digitized EM-APEX/atlas profile.
@@ -11,18 +13,26 @@ if ~exist('restrictedRadialRun', 'var')
     restrictedRadialRun = false;
 end
 
-if ~exist('atlasFile', 'var')
-    atlasFile = fullfile('..', '..', 'EnergyVariability', 'VerticalModeAtlas', 'VerticalModeAtlas-01.nc');
+if restrictedRadialRun && exist('restrictedRadialOptions','var') && isfield(restrictedRadialOptions,'profile')
+    surveyProfile = restrictedRadialOptions.profile;
+    latitude = surveyProfile.latitude;
+    longitude = surveyProfile.longitude;
+    atlasN2 = surveyProfile.N2;
+    atlasZ = surveyProfile.z;
+else
+    if ~exist('atlasFile', 'var')
+        atlasFile = fullfile('..', '..', 'EnergyVariability', 'VerticalModeAtlas', 'VerticalModeAtlas-01.nc');
+    end
+    atlas = VerticalModeAtlas(atlasFile);
+    targetLatitude = 33 + 10/60;
+    targetLongitude = -(126 + 25/60);
+    [~, latitudeIndex] = min(abs(atlas.latitude-targetLatitude));
+    [~, longitudeIndex] = min(abs(mod(atlas.longitude-targetLongitude+180, 360)-180));
+    latitude = atlas.latitude(latitudeIndex);
+    atlasLongitude = atlas.longitude(longitudeIndex);
+    longitude = mod(atlasLongitude+180, 360)-180;
+    [atlasN2, atlasZ] = atlas.N2(latitude, atlasLongitude);
 end
-atlas = VerticalModeAtlas(atlasFile);
-targetLatitude = 33 + 10/60;
-targetLongitude = -(126 + 25/60);
-[~, latitudeIndex] = min(abs(atlas.latitude-targetLatitude));
-[~, longitudeIndex] = min(abs(mod(atlas.longitude-targetLongitude+180, 360)-180));
-latitude = atlas.latitude(latitudeIndex);
-atlasLongitude = atlas.longitude(longitudeIndex);
-longitude = mod(atlasLongitude+180, 360)-180;
-[atlasN2, atlasZ] = atlas.N2(latitude, atlasLongitude);
 D = -min(atlasZ);
 atlasN2AtZ = @(z) interp1(atlasZ, atlasN2, z, 'linear', 'extrap');
 N2 = atlasN2AtZ;

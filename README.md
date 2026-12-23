@@ -22,7 +22,7 @@ The examples in `src/Example/example.mlx` also use:
 
 - `VerticalModeAtlas`: <https://github.com/JeffreyEarly/vertical-mode-atlas>
 
-`VerticalModeAtlas` is only needed to reproduce the examples that use atlas-derived stratification profiles, including the Northeast Pacific and Agulhas sites. It is not required if you provide your own `N2(z)` function handle.
+`VerticalModeAtlas` is optional. It is needed only when reading profiles directly from the global atlas. The manuscript workflows can use the four stratifications archived in the companion figure repository. You can also supply your own `N2(z)` function handle to the model.
 
 ## Installation
 
@@ -136,8 +136,23 @@ continues to be determined from the stratification.
 
 The revised manuscript figures are available in the companion repository
 [NonHydrostaticInternalWaves](https://github.com/leticiafabre/NonHydrostaticInternalWaves).
-Run the following commands from the toolbox root after adding GLOceanKit, its
-dependencies, and VerticalModeAtlas to the MATLAB path.
+To reproduce Figures 3–6 from the archived stratifications, add the internal
+mode solver and Chebfun to the MATLAB path and run these commands from the
+toolbox root.
+
+```matlab
+addpath('path/to/NonHydrostaticInternalWaves/src')
+reproduceRevisedSpectra(pwd)
+```
+
+The launcher passes the Northeast Pacific and Agulhas profiles to
+`paperFigureModels` through the `profiles` option and the survey profile
+through `restrictedRadialOptions.profile`. Each profile supplies model
+`latitude` and `longitude` in degrees, `z` in metres increasing from the
+bottom to zero, and `N2` in s⁻² at the same depths.
+
+To read the original NetCDF file directly instead, add VerticalModeAtlas
+to the MATLAB path and run the following commands for Figures 4 and 5.
 
 ```matlab
 addpath('src','src/Example')

@@ -1,14 +1,21 @@
 function models = paperFigureModels(siteIndices, options)
 % Recompute and cache the three models used for the manuscript figures.
 % Run from the repository root. Each site is saved independently.
+% Supply profiles=[northeastPacific,agulhas] with z and N2 columns and
+% model latitude and longitude to run without VerticalModeAtlas.
 
 arguments
     siteIndices (1,:) double {mustBeInteger,mustBeInRange(siteIndices,1,3)} = 1:3
     options.atlasFile (1,1) string = fullfile('..','..','EnergyVariability','VerticalModeAtlas','VerticalModeAtlas-01.nc')
+    options.profiles struct = struct([])
 end
 
 addpath('src')
-atlas = VerticalModeAtlas(options.atlasFile);
+if isempty(options.profiles)
+    atlas = VerticalModeAtlas(options.atlasFile);
+else
+    assert(numel(options.profiles)==2,'Supply the Northeast Pacific and Agulhas profiles in that order.')
+end
 latitudes = [33, 50, -39];
 longitudes = [NaN, -130, 10.5];
 siteNames = {'exponential','NE_Pacific','Agulhas'};
@@ -17,7 +24,15 @@ N0 = 3*2*pi/3600;
 N2functions = {@(z) N0^2.*exp(2*z/b), [], []};
 depths = [4000, NaN, NaN];
 for s = 2:3
-    [profileN2, profileZ] = atlas.N2(latitudes(s),longitudes(s));
+    if isempty(options.profiles)
+        [profileN2, profileZ] = atlas.N2(latitudes(s),longitudes(s));
+    else
+        profile = options.profiles(s-1);
+        assert(profile.latitude==latitudes(s) && profile.longitude==longitudes(s), ...
+            'Profile coordinates do not match the requested station %s.',siteNames{s})
+        profileN2 = profile.N2;
+        profileZ = profile.z;
+    end
     N2functions{s} = @(z) interp1(profileZ,profileN2,z,'linear','extrap');
     depths(s) = -min(profileZ);
 end
