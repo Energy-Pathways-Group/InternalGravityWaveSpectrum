@@ -5,7 +5,7 @@ function paperFigures45(models)
 % The original plotting conventions are from
 % NonHydrostaticInternalWaves/src/Paper_figures_fixed.mlx.
 
-cacheDirectory = fullfile('data','paperFigures45_K2000km_100m_nK256_nJ128');
+cacheDirectory = fullfile('data','WKB','paperFigures45_K2000km_100m_nK256_nJ128');
 if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
 spectraFile = fullfile(cacheDirectory,'spectraVarianceDensity.mat');
 if nargin == 0 && isfile(spectraFile)

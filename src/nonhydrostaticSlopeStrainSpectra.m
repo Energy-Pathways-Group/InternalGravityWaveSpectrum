@@ -98,7 +98,7 @@ if ~isempty(stretchedK)
 end
 activeBins = find(any(binEnergy > 0, 1));
 if ~isempty(activeBins)
-    solver = InternalModesSpectral(N2=igw.N2, zIn=[-igw.Lz; 0], zOut=zOut, ...
+    solver = InternalModesWKBSpectral(N2=igw.N2, zIn=[-igw.Lz; 0], zOut=zOut, ...
         latitude=igw.latitude, nModes=igw.nModes);
     solver.upperBoundary = UpperBoundary.rigidLid;
     solver.normalization = Normalization.kConstant;
@@ -108,7 +108,7 @@ if ~isempty(activeBins)
         modeSolver = solver;
         if ~isempty(igw.nEVPAtK) && igw.nEVPAtK(a) ~= solver.nEVP
             if isempty(refinedSolver) || refinedSolver.nEVP ~= igw.nEVPAtK(a)
-                refinedSolver = InternalModesSpectral(N2=igw.N2, zIn=[-igw.Lz; 0], zOut=zOut, ...
+                refinedSolver = InternalModesWKBSpectral(N2=igw.N2, zIn=[-igw.Lz; 0], zOut=zOut, ...
                     latitude=igw.latitude, nModes=igw.nModes, nEVP=igw.nEVPAtK(a));
                 refinedSolver.upperBoundary = UpperBoundary.rigidLid;
                 refinedSolver.normalization = Normalization.kConstant;

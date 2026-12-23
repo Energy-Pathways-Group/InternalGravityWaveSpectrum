@@ -127,7 +127,7 @@ if restrictedRadialRun
     if useHybridStratification
         runName = strrep(runName, 'Atlas', 'Hybrid');
     end
-    cacheDirectory = fullfile('data', runName);
+    cacheDirectory = fullfile('data', 'WKB', runName);
     if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
     modelFile = fullfile(cacheDirectory, 'model.mat');
     spectraFile = fullfile(cacheDirectory, 'spectra.mat');

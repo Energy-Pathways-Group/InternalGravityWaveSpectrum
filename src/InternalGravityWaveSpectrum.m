@@ -6,7 +6,7 @@ classdef InternalGravityWaveSpectrum < handle
 %   spaced horizontal wavenumber grid.
 %
 %   The model:
-%     - Computes vertical modes using InternalModesSpectral
+%     - Computes vertical modes using InternalModesWKBSpectral
 %     - Evaluates modal structure functions (F, G), dispersion relation (ω),
 %       and modal amplitudes (h)
 %     - Constructs energy coefficients for horizontal kinetic energy (HKE),
@@ -26,7 +26,6 @@ classdef InternalGravityWaveSpectrum < handle
 %     - Currently assumes scalar vertical interpolation queries
 %
 %   See also:
-%     InternalModesSpectral
 %     InternalModesWKBSpectral
 
 
@@ -210,7 +209,7 @@ classdef InternalGravityWaveSpectrum < handle
             normalization = Normalization.kConstant;    
             
 
-            quadratureSolver = InternalModesSpectral( ...
+            quadratureSolver = InternalModesWKBSpectral( ...
                 N2=self.N2, zIn=[-Lz 0], zOut=[-Lz; 0], ...
                 latitude=self.latitude, nModes=self.nModes);
             quadratureSolver.upperBoundary = upperBoundary;
@@ -224,13 +223,13 @@ classdef InternalGravityWaveSpectrum < handle
                 try
                     zPerModeLog(:,iK) = quadratureSolver.GaussQuadraturePointsForModesAtWavenumber(self.nZ, K);
                 catch exception
-                    if ~strcmp(exception.identifier, 'GLOceanKit:NeedMorePoints')
+                    if ~any(strcmp(exception.identifier, {'GLOceanKit:NeedMorePoints','InternalModesSpectral:NeedMorePoints'}))
                         rethrow(exception)
                     end
                     % Refine the vertical eigenproblem when its highest
                     % retained mode has too few resolved quadrature roots.
                     if isempty(refinedQuadratureSolver)
-                        refinedQuadratureSolver = InternalModesSpectral( ...
+                        refinedQuadratureSolver = InternalModesWKBSpectral( ...
                             N2=self.N2, zIn=[-Lz 0], zOut=[-Lz; 0], ...
                             latitude=self.latitude, nModes=self.nModes, nEVP=max(2*nEVP, 2*self.nZ+1));
                         refinedQuadratureSolver.upperBoundary = upperBoundary;
@@ -242,7 +241,7 @@ classdef InternalGravityWaveSpectrum < handle
                 self.nEVPAtK(iK) = nEVP;
 
                 % Recompute modes on the quadrature grid at the same resolution.
-                im = InternalModesSpectral(...
+                im = InternalModesWKBSpectral(...
                     N2=self.N2,zIn=[-Lz 0],zOut=zPerModeLog(:,iK),...
                     latitude=self.latitude,nModes=self.nModes,nEVP=nEVP);
 

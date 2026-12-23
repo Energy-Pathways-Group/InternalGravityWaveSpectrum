@@ -26,7 +26,7 @@ nModes = 128;
 nK = 256;
 KRadial = 2*pi./logspace(6,2,nK);
 KRadial(1) = KRadial(1)/2;
-cacheDirectory = fullfile('data','paperFigures45_K2000km_100m_nK256_nJ128');
+cacheDirectory = fullfile('data','WKB','paperFigures45_K2000km_100m_nK256_nJ128');
 if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
 
 models = cell(1,3);
