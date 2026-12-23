@@ -1070,6 +1070,8 @@ classdef InternalGravityWaveSpectrum < handle
         %
         % -------------------------------------------------------------------------
         
+            % n counts independent real Gaussian degrees of freedom.
+            % Each complex wave amplitude contributes two degrees of freedom.
             n=round(self.KRadialLog/min(self.KRadialLog))*10;
             sigma2 = self.A2;
             
