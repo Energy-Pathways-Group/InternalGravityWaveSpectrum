@@ -7,7 +7,10 @@ function paperFigures45(models)
 
 cacheDirectory = fullfile('data','WKB','paperFigures45_K2000km_100m_nK256_nJ128','modeNumber');
 if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
-spectraFile = fullfile(cacheDirectory,'spectraVarianceDensity.mat');
+% Match the nonhydrostatic mode-number exponent in paperFigureModels.
+% The mode solves can be reused, but the cached GM curves depend on slopeJ.
+slopeJ = 1;
+spectraFile = fullfile(cacheDirectory,sprintf('spectraVarianceDensity_GM_mj%g.mat',slopeJ));
 if nargin == 0 && isfile(spectraFile)
     saved = load(spectraFile,'spectra','gm');
     spectra = saved.spectra;
@@ -19,7 +22,7 @@ else
     assert(numel(models)==3 && all(~cellfun(@isempty,models)), ...
         'Supply the exponential, Northeast Pacific, and Agulhas models.');
     spectra = calculateSpectra(models);
-    gm = gmReference(models{1});
+    gm = gmReference(models{1},slopeJ);
     save(spectraFile,'spectra','gm','-v7.3')
     fprintf('Saved spectral data to %s.\n',spectraFile);
 end
@@ -66,16 +69,16 @@ function spectra = calculateSpectra(models)
     end
 end
 
-function gm = gmReference(exponentialModel)
+function gm = gmReference(exponentialModel,slopeJ)
     b = 1300;
     N0 = 3*2*pi/3600;
     E0 = 3.7426;
     f = abs(exponentialModel.f0);
     N = sqrt(exponentialModel.N2(-300));
 
-    % Canonical hydrostatic GM at 300 m, using the original paper reference.
+    % Canonical hydrostatic GM at 300 m, normalized over the full modal sum.
     j = 1:128;
-    modeShape = @(j) (j.^2+3^2).^(-5/4);
+    modeShape = @(j) (j.^2+3^2).^(-slopeJ);
     weights = modeShape(j)/sum(modeShape(1:100000));
     c = b*N0./(pi*j);
     K = exponentialModel.KRadialLog(:);

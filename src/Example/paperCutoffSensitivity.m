@@ -203,7 +203,8 @@ function [values, bandValues] = gmCase(K,jMax,N2,b,N0,f,E0,jStar,bandKEdges)
     % The Jacobian gives L/(1+(KL)^2); integrated factors have closed forms.
     j = 1:jMax;
     L = b*N0./(pi*f*j);
-    H = (j.^2+jStar^2).^(-5/4);
+    % Match the unit modal exponent used in nhCase and the manuscript figures.
+    H = 1./(j.^2+jStar^2);
     x1 = bandKEdges(1:end-1).'*L;
     x2 = bandKEdges(2:end).'*L;
     I0 = atan(x2)-atan(x1);

@@ -6,6 +6,8 @@ function spectra = gmSlopeStrainSpectra(N2, D, f, K, z, E0, options)
 % E0 is the prescribed column energy per unit reference density [m^3/s^2].
 % The common frequency band is abs(f) < omega < omegaMax. The upper limit
 % defaults to max(N). b, N0 and jStar are the GM reference parameters.
+% The modal weights are proportional to (j^2 + jStar^2)^(-slopeJ).
+% The default is 5/4 for compatibility. The manuscript uses slopeJ=1.
 %
 % radial and towed have one row per requested depth and one column per K
 % or k. Set k to a separate positive transect grid; it defaults to K.
@@ -35,6 +37,7 @@ arguments
     options.b (1,1) double {mustBeFinite,mustBePositive} = 1300
     options.N0 (1,1) double {mustBeFinite,mustBePositive} = 3*2*pi/3600
     options.jStar (1,1) double {mustBeFinite,mustBePositive} = 3
+    options.slopeJ (1,1) double {mustBeReal,mustBeFinite,mustBePositive} = 5/4
 end
 
 z = z(:);
@@ -59,7 +62,7 @@ j = 1:options.jMax;
 deltaM = pi/b;
 m = j*deltaM;
 c = Lxi ./ (j*pi);
-H = (j.^2 + options.jStar^2).^(-5/4);
+H = (j.^2 + options.jStar^2).^(-options.slopeJ);
 H = H/sum(H);
 thetaMax = acos(f/omegaMax);
 B0 = 1/thetaMax;

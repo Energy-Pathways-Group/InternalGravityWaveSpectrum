@@ -98,6 +98,9 @@ end
 %% Hydrostatic GM and nonhydrostatic slope and strain spectra
 b = 1300;
 N0 = 3*2*pi/3600; % GM reference parameter, independent of the atlas surface value
+% Use the same mode-number dependence in the two spectra.
+jStar = 3;
+slopeJ = 1;
 depths = [-300; -2000];
 nModes = 200;
 nK = 256;
@@ -128,14 +131,15 @@ if restrictedRadialRun
         runName = strrep(runName, 'Atlas', 'Hybrid');
     end
     modeDirectory = fullfile('data', 'WKB', runName);
-    cacheDirectory = fullfile(modeDirectory, 'modeNumber');
+    % Reuse the mode solve, but keep the earlier GM exponent's spectra separate.
+    cacheDirectory = fullfile(modeDirectory, 'modeNumber', sprintf('GM_mj%g', slopeJ));
     if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
     modelFile = fullfile(modeDirectory, 'model.mat');
     spectraFile = fullfile(cacheDirectory, 'spectra.mat');
     runInfo = struct('KRadial', requestedK, 'nModes', nModes, 'nK', nK, ...
         'latitude', latitude, 'longitude', longitude, 'D', D, ...
         'atlasZ', atlasZ, 'N2', N2(atlasZ), 'physicalDepthLimits', physicalDepthLimits, ...
-        'b', b, 'N0', N0, 'spectralParameters', [3, 1, 1, 1]);
+        'b', b, 'N0', N0, 'spectralParameters', [jStar, slopeJ, 1, 1]);
 end
 
 if restrictedRadialRun && isfile(spectraFile)
@@ -162,7 +166,7 @@ else
     end
 
     % A saved model may still contain the previous radius-weighted energies.
-    [~,binEnergy] = igw.generalSpectrum(j_star=3, slope_j=1, slope_k=1, A=1);
+    [~,binEnergy] = igw.generalSpectrum(j_star=jStar, slope_j=slopeJ, slope_k=1, A=1);
     igw.assignEnergySpectrum(binEnergy);
     assert(abs(sum(igw.TE,'all')/igw.E-1) < 1e-12,'Energy normalization failed.');
     K = igw.KRadialLog;
@@ -188,7 +192,7 @@ else
     evaluationDepths = [depths; pointDepth];
     fprintf('Calculating GM and nonhydrostatic slope and strain spectra.\n');
     gm = gmSlopeStrainSpectra(N2, D, igw.f0, K, evaluationDepths, igw.E, ...
-        k=k, b=b, N0=N0, jMax=igw.nModes, omegaMax=omegaMax, ...
+        k=k, b=b, N0=N0, jStar=jStar, slopeJ=slopeJ, jMax=igw.nModes, omegaMax=omegaMax, ...
         physicalZ=physicalZ, physicalK=paperK, stretchedK=paperK);
     nh = nonhydrostaticSlopeStrainSpectra(igw, evaluationDepths, k=k, b=b, ...
         physicalZ=physicalZ, physicalK=paperK, stretchedK=paperK);

@@ -13,6 +13,14 @@ testCase.TestData.constantN = N;
 end
 
 function testGMEquations(testCase)
+verifyGMEquations(testCase,5/4);
+end
+
+function testManuscriptGMEquations(testCase)
+verifyGMEquations(testCase,1,"slopeJ",1);
+end
+
+function verifyGMEquations(testCase,exponent,varargin)
 D = 900;
 N = 6e-3;
 f = 1e-4;
@@ -21,10 +29,10 @@ j = 1:4;
 E0 = 0.8;
 K = [1e-4, 2e-3, 0.6];
 out = gmSlopeStrainSpectra(@(~) N^2, D, -f, K, [-100, -400], E0, ...
-    b=D, N0=N, jMax=numel(j), omegaMax=omegaMax);
+    varargin{:}, b=D, N0=N, jMax=numel(j), omegaMax=omegaMax);
 
 c = N*D./(j*pi);
-H = (j.^2+9).^(-5/4);
+H = (j.^2+9).^(-exponent);
 H = H/sum(H);
 B0 = 1/acos(f/omegaMax);
 omega = sqrt(f^2+c(:).^2.*K.^2);

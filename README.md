@@ -110,7 +110,9 @@ Rendered figures from this workflow are included in `img/`.
 
 ### Slope and strain spectra
 
-`gmSlopeStrainSpectra` computes the hydrostatic GM reference.
+`gmSlopeStrainSpectra` computes the hydrostatic GM reference. Pass `slopeJ=1`
+to use the manuscript's modal weights proportional to $1/(j^2 + j_\ast^2)$.
+Omitting `slopeJ` retains the previous exponent of 5/4.
 `nonhydrostaticSlopeStrainSpectra` reads the energy bins of an
 `InternalGravityWaveSpectrum` object after `assignEnergySpectrum`. Both return
 one-component slope and vertical strain spectra on radial, transect, and
@@ -144,6 +146,7 @@ models = paperFigureModels(atlasFile=atlasFile);
 paperFigures45(models);
 ```
 
+Both models use a modal exponent of 1 and a roll-off mode of 3 in Figures 3–6.
 The frequency and horizontal-wavenumber spectra use 128 vertical modes and
 256 radial wavenumbers spanning 2000 km to 100 m. The models and exported
 figures are cached under `data/`. The `modeNumber/` subdirectories keep the
@@ -154,6 +157,8 @@ For the two-band towed slope and strain comparison with Vladoiu et al. (2022),
 run `exampleRestrictedRadial.m`. Its defaults use 128 vertical modes and 300
 radial wavenumbers spanning 100 km to 10 m, display wavelengths from 100 km
 to 50 m, and average GM spectra in ten horizontal bins per decade.
+The comparison stores spectra under `modeNumber/GM_mj1/` to keep them
+separate from results computed with the earlier GM exponent.
 The optional `atlasFile` variable above also applies to this script.
 `paperCutoffSensitivity.m` reproduces the spectral-support sensitivity analysis.
 
