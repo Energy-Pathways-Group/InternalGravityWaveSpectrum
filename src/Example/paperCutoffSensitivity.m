@@ -3,9 +3,10 @@
 % Solve modes once on a superset of the manuscript's K grid, at the two
 % depths shown in Fig. 4. Every case uses the same normalized energy level.
 addpath('src')
-outputDirectory = fullfile('data', 'paperCutoffSensitivity');
+modalDirectory = fullfile('data', 'paperCutoffSensitivity');
+outputDirectory = fullfile(modalDirectory, 'modeNumber');
 if ~isfolder(outputDirectory), mkdir(outputDirectory); end
-modalFile = fullfile(outputDirectory, 'exponentialModes.mat');
+modalFile = fullfile(modalDirectory, 'exponentialModes.mat');
 
 % The settings in example.mlx and the Energy distribution subsection.
 latitude = 33;
@@ -72,7 +73,7 @@ if ~all(modes.completed)
         max(resolutionCheck(:,2)), max(resolutionCheck(:,3)), max(resolutionCheck(:,4)));
     assert(all(resolutionCheck(:,2:4) < 1e-3, 'all'), ...
         'Vertical numerical resolution check failed.');
-    save(fullfile(outputDirectory, 'resolutionCheck.mat'), 'resolutionCheck')
+    save(fullfile(modalDirectory, 'resolutionCheck.mat'), 'resolutionCheck')
 
     for i = find(~modes.completed(:)).'
         [F,G,h,omega] = solver.ModesAtWavenumber(allK(i));
@@ -100,10 +101,10 @@ bandKEdges = 2*pi./bandWavelengthEdges;
 for i = 1:numel(caseNames)
     if i == 3
         [values(i,:,:), highFrequencyVKE(i,:), bandValuesNH] = nhCase(modes, allK, ...
-            caseGrids{i}, caseModes(i), N2(-depths), f, g, E0, jStar, bandKEdges);
+            caseGrids{i}, caseModes(i), N2(-depths), f, E0, jStar, bandKEdges);
     else
         [values(i,:,:), highFrequencyVKE(i,:)] = nhCase(modes, allK, ...
-            caseGrids{i}, caseModes(i), N2(-depths), f, g, E0, jStar);
+            caseGrids{i}, caseModes(i), N2(-depths), f, E0, jStar);
     end
 end
 
@@ -157,8 +158,8 @@ save(fullfile(outputDirectory, 'results.mat'), 'settings','summary','values', ..
     'bandPercent','bandSummary','modelNames')
 fprintf('Computed cutoff sensitivity and saved the results to %s.\n', outputDirectory);
 
-function [values, highFrequencyVKE, bandValues] = nhCase(modes, allK, K, jMax, N2, f, g, E0, jStar, bandKEdges)
-    if nargin < 10
+function [values, highFrequencyVKE, bandValues] = nhCase(modes, allK, K, jMax, N2, f, E0, jStar, bandKEdges)
+    if nargin < 9
         bandKEdges = [K(1), K(end)];
     end
     [exists, indices] = ismember(K, allK);
@@ -168,26 +169,9 @@ function [values, highFrequencyVKE, bandValues] = nhCase(modes, allK, K, jMax, N
     F = modes.F(:,1:jMax,indices);
     G = modes.G(:,1:jMax,indices);
 
-    % Same spectral shape and linear interpolation in (j,K) as generalSpectrum.
-    Lr2 = griddedInterpolant({1:jMax,K}, g*h/f^2, 'linear', 'nearest');
-    radius2 = @(k,j) Lr2(j*ones(size(k)),k);
-    S = @(k,j) sqrt(radius2(k,j))./((1+k.^2.*radius2(k,j)).* ...
-        (1+radius2(k,jStar)./radius2(k,j)));
-    edges = [K(1), sqrt(K(1:end-1).*K(2:end)), K(end)];
+    % Eq. (28) with both exponents equal to one. Normalize over all bands together.
+    energyPerBand = E0 * modeNumberSpectrumBins(K, omega, f, jStar=jStar, bandEdges=bandKEdges);
     nBands = numel(bandKEdges)-1;
-    energyPerBand = zeros(jMax,numel(K),nBands);
-    for b = 1:nBands
-        % Split bins that straddle a band boundary at the actual boundary.
-        lower = max(edges(1:end-1),bandKEdges(b));
-        upper = min(edges(2:end),bandKEdges(b+1));
-        for i = find(upper>lower)
-            for j = 1:jMax
-                energyPerBand(j,i,b) = integral(@(k) S(k,j), lower(i), upper(i), ...
-                    'RelTol',1e-8,'AbsTol',1e-12);
-            end
-        end
-    end
-    energyPerBand = E0*energyPerBand/sum(energyPerBand,'all');
     energy = sum(energyPerBand,3);
     assert(abs(sum(energy,'all')-E0)<1e-10*E0);
 

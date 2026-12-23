@@ -127,9 +127,10 @@ if restrictedRadialRun
     if useHybridStratification
         runName = strrep(runName, 'Atlas', 'Hybrid');
     end
-    cacheDirectory = fullfile('data', 'WKB', runName);
+    modeDirectory = fullfile('data', 'WKB', runName);
+    cacheDirectory = fullfile(modeDirectory, 'modeNumber');
     if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
-    modelFile = fullfile(cacheDirectory, 'model.mat');
+    modelFile = fullfile(modeDirectory, 'model.mat');
     spectraFile = fullfile(cacheDirectory, 'spectra.mat');
     runInfo = struct('KRadial', requestedK, 'nModes', nModes, 'nK', nK, ...
         'latitude', latitude, 'longitude', longitude, 'D', D, ...
@@ -154,14 +155,16 @@ else
         fprintf('Solving modes for %d radial wavenumbers and %d vertical modes.\n', nK, nModes);
         igw = InternalGravityWaveSpectrum(N2, D, nModes=nModes, nK=nK, ...
             latitude=latitude, KRadial=requestedK);
-        S = igw.generalSpectrum(j_star=3, slope_j=1, slope_k=1, A=1);
-        igw.assignEnergySpectrum(S);
         if restrictedRadialRun
             save(modelFile, 'igw', 'runInfo', '-v7.3')
-            fprintf('Saved modes and assigned energy to %s\n', modelFile);
+            fprintf('Saved modes to %s\n', modelFile);
         end
     end
 
+    % A saved model may still contain the previous radius-weighted energies.
+    [~,binEnergy] = igw.generalSpectrum(j_star=3, slope_j=1, slope_k=1, A=1);
+    igw.assignEnergySpectrum(binEnergy);
+    assert(abs(sum(igw.TE,'all')/igw.E-1) < 1e-12,'Energy normalization failed.');
     K = igw.KRadialLog;
     k = logspace(log10(K(1)/10), log10(K(end)), numel(K));
     omegaMax = sqrt(igw.N2max);
@@ -184,7 +187,7 @@ else
     end
     evaluationDepths = [depths; pointDepth];
     fprintf('Calculating GM and nonhydrostatic slope and strain spectra.\n');
-    gm = gmSlopeStrainSpectra(N2, D, igw.f0, K, evaluationDepths, sum(igw.TE, 'all'), ...
+    gm = gmSlopeStrainSpectra(N2, D, igw.f0, K, evaluationDepths, igw.E, ...
         k=k, b=b, N0=N0, jMax=igw.nModes, omegaMax=omegaMax, ...
         physicalZ=physicalZ, physicalK=paperK, stretchedK=paperK);
     nh = nonhydrostaticSlopeStrainSpectra(igw, evaluationDepths, k=k, b=b, ...
@@ -233,10 +236,10 @@ if restrictedRadialRun
     horizontalReferenceFontSize = 18;
 end
 horizontalYExponents = [-7, 1; -4, 4];
-horizontalReferenceExponents = {1, [-2, -4/5]};
-horizontalReferenceLabels = {{'$k_x^1$'}, {'$k_x^{-2}$', '$k_x^{-4/5}$'}};
-% Keep the shallow strain guide above the blue curve and the steep guide below GM.
-horizontalReferenceK = {[6.4e-4, 7.4e-3], [2e-4, 1.7e-3; 1.4e-3, 6.1e-3]};
+horizontalReferenceExponents = {3/4, [-2, -4/3]};
+horizontalReferenceLabels = {{'$k_x^{3/4}$'}, {'$k_x^{-2}$', '$k_x^{-4/3}$'}};
+% Show both nonhydrostatic reference slopes over wavelengths of 1 km to 100 m.
+horizontalReferenceK = {[1e-3, 1e-2], [2e-4, 1.7e-3; 1e-3, 1e-2]};
 horizontalReferenceLevels = {0.18, [2.15, 176]};
 horizontalReferenceLabelAlignments = {{'bottom'}, {'top', 'bottom'}};
 horizontalReferenceLabelOffsets = {0.16, [-0.22, 0.16]}; % vertical offsets in log10 units

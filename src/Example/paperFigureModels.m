@@ -39,7 +39,7 @@ for s = siteIndices
     if isfile(modelFile)
         cached = load(modelFile,'igw','runInfo');
         assert(isequaln(cached.runInfo,runInfo),'Cached model has different settings.');
-        models{s} = cached.igw;
+        igw = cached.igw;
         fprintf('Loaded %s model from %s.\n',siteNames{s},modelFile);
     else
         fprintf('Solving %s: %d vertical modes, %d radial wavenumbers, depth %.0f m.\n', ...
@@ -47,12 +47,13 @@ for s = siteIndices
         timer = tic;
         igw = InternalGravityWaveSpectrum(N2,depths(s),latitude=latitudes(s), ...
             nModes=nModes,nK=nK,KRadial=KRadial);
-        S = igw.generalSpectrum(j_star=3,slope_j=1,slope_k=1,A=1);
-        igw.assignEnergySpectrum(S);
-        assert(abs(sum(igw.TE,'all')/igw.E-1)<1e-5,'Energy normalization failed.');
         save(modelFile,'igw','runInfo','-v7.3')
         fprintf('Saved %s model after %.1f minutes.\n',siteNames{s},toc(timer)/60);
-        models{s} = igw;
     end
+    % Share the mode solves with the original figures, never their energies.
+    [~,binEnergy] = igw.generalSpectrum(j_star=3,slope_j=1,slope_k=1,A=1);
+    igw.assignEnergySpectrum(binEnergy);
+    assert(abs(sum(igw.TE,'all')/igw.E-1)<1e-12,'Energy normalization failed.');
+    models{s} = igw;
 end
 end

@@ -287,8 +287,8 @@ classdef InternalGravityWaveSpectrum < handle
 
         % ASSIGNENERGYSPECTRUM  Compute and assign wave–energy components from a spectrum
         %
-        %   self = ASSIGNENERGYSPECTRUM(self, S) applies a user-defined spectrum function
-        %   handle S to compute the total wave energy and its decomposition into:
+        %   self = ASSIGNENERGYSPECTRUM(self, S) uses a density or its bin integrals
+        %   to compute the total wave energy and its decomposition into:
         %       - Horizontal Kinetic Energy (HKE)
         %       - Vertical   Kinetic Energy (VKE)
         %       - Potential  Energy (PE)
@@ -300,11 +300,8 @@ classdef InternalGravityWaveSpectrum < handle
         %
         %   self  : Model object
         %
-        %   S     : Function handle defining the energy spectrum.
-        %           It must have the signature:   A = S(j, k)
-        %
-        %           If omitted, the default spectrum is:
-        %               S = self.generalSpectrum(j_star=3, slope_j=1, slope_k=1, A=1)
+        %   S     : Spectrum handle S(K,j) or integrated energies of size
+        %           [nModes,nK]. Defaults to the bin energies from generalSpectrum.
         %
         % -------------------------------------------------------------------------
         % OUTPUT
@@ -320,33 +317,30 @@ classdef InternalGravityWaveSpectrum < handle
         % -------------------------------------------------------------------------
         % EXAMPLE
         %
-        %   S = myModel.generalSpectrum(j_star=4, slope_j=1.2, slope_k=1.1, A=2);
-        %   myModel = myModel.assignEnergySpectrum(S);
+        %   [~,binEnergy] = myModel.generalSpectrum(j_star=4, slope_j=1.2, slope_k=1.1, A=2);
+        %   myModel = myModel.assignEnergySpectrum(binEnergy);
         %
         % -------------------------------------------------------------------------
 
             arguments
                 self
-                S (1,1) function_handle = self.generalSpectrum( ...
-                        j_star=3, slope_j=1, slope_k=1, A=1)
+                S = []
             end
             
 
             % ================================================================
-            % Validate spectrum function handle with a test call
+            % Use the bin integral directly when it is available.
             % ================================================================
-            try
-                % Test using minimal valid input shapes 
-                S(1e-4,1);
-            catch ME
-                error("Invalid spectrum function handle S. " + ...
-                      "It must be callable as S(j, k).\nOriginal error:\n%s", ME.message);
+            if nargin == 1
+                [~,S] = self.generalSpectrum();
             end
-   
-            % ================================================================
-            % Compute total energy from the spectrum
-            % ================================================================
-            self.TE = self.amplitudesWithSpectrum(S,true);
+            if isa(S,'function_handle')
+                self.TE = self.amplitudesWithSpectrum(S,true);
+            else
+                validateattributes(S,{'double'},{'real','finite','nonnegative','size',[self.nModes,self.nK]});
+                self.TE = S;
+            end
+            self.TEPSD = self.TE ./ self.dKLog();
 
             % Normalize by eigendepth
             self.A2 = 2 * self.TE ./ self.h;
@@ -454,10 +448,6 @@ classdef InternalGravityWaveSpectrum < handle
                     TP = integral(@(kk) Ssafe(kk,jval), lb, ub, ...
                                   'RelTol',1e-8, 'AbsTol',1e-12);
                     totalEnergyPerComponent(iJ,iK) = TP;
-        
-                    % Store PSD per bin
-                    self.TEPSD(iJ,iK) = TP / (ub - lb);          
-                                      
                 end
             end
 
@@ -650,10 +640,7 @@ classdef InternalGravityWaveSpectrum < handle
             % ========================================================
             % Garrett–Munk reference energy
             % ========================================================
-            L_gm = 1.3e3;         % Thermocline exponential scale [m]
-            invT_gm = 5.2e-3;     % Reference buoyancy frequency [rad/s]
-            E_gm = 6.3e-5;        % Non-dimensional energy parameter
-            self.E = (L_gm^3) * (invT_gm^2) * E_gm; % Total GM energy
+            self.E = referenceEnergy();
 
             % ========================================================
             % Compute normalization factor and return normalized spectrum
@@ -720,15 +707,16 @@ classdef InternalGravityWaveSpectrum < handle
 
        
 
-        function S = generalSpectrum(self, p)
+        function [S, binEnergy] = generalSpectrum(self, p)
         % GENERALSPECTRUM  Generate a tunable internal wave energy spectrum
         %
         %   S = GENERALSPECTRUM(self, p) returns a function handle S(k,j) defining
         %   a generalized internal wave energy spectrum with user-specified
         %   slopes, reference mode, and amplitude.
         %
-        %   The spectrum is normalized to GM energy level 1 before applying
-        %   the amplitude scaling factor p.A.
+        %   The second output integrates the spectrum over the native bins.
+        %   The mode-number form includes the non-hydrostatic Jacobian.
+        %   Select formulation="radius" for the original radius-ratio spectrum.
         %
         % -------------------------------------------------------------------------
         % INPUTS
@@ -745,12 +733,14 @@ classdef InternalGravityWaveSpectrum < handle
         %          - slope_j : vertical mode slope      (default: 1)
         %          - slope_k : horizontal wavenumber slope (default: 1)
         %          - A       : amplitude scaling factor (default: 1)
+        %          - formulation : "modeNumber" (default) or "radius"
         %
         % -------------------------------------------------------------------------
         % OUTPUTS
         %
         %   S : Function handle of the generalized spectrum.
         %       Signature: S(k,j)
+        %   binEnergy : Energy in each native bin, indexed by mode and wavenumber.
         %
         % -------------------------------------------------------------------------
         
@@ -759,31 +749,23 @@ classdef InternalGravityWaveSpectrum < handle
                 p.j_star  = 3;
                 p.slope_j = 1;
                 p.slope_k = 1;
-                p.A       = 1;
+                p.A (1,1) double {mustBeReal,mustBeFinite,mustBeNonnegative} = 1
+                p.formulation (1,1) string {mustBeMember(p.formulation,["modeNumber","radius"])} = "modeNumber"
             end
 
-            assert(~isempty(self.Lr2Interpolant), ...
-            'Lr2Interpolant not initialized.');
+            assert(~isempty(self.Lr2Interpolant),'Lr2Interpolant not initialized.');
+            self.Lr2 = @(k,j) self.Lr2Interpolant(j .* ones(size(k)), k);
+            if p.formulation == "modeNumber"
+                [weights,density] = modeNumberSpectrumBins(self.KRadialLog,self.omega,self.f0, ...
+                    jStar=p.j_star,slopeJ=p.slope_j,slopeK=p.slope_k);
+                self.E = referenceEnergy();
+                scale = p.A*self.E;
+                S = @(k,j) scale*density(k,j);
+                binEnergy = scale*weights;
+                return
+            end
 
-        
-            % ========================================================
-            % Rossby radius of deformation squared
-            % ========================================================
-
-            % Old, simple and performance killer method
-            % Lr2_ = (self.g .* self.h) ./ (self.f0 ^ 2);
-            % 
-            % Lr2_func = @(k,jInd) interp2(self.KRadialLog, self.j, Lr2_, ...
-            %                              k, jInd, 'linear');
-
-            % New method (Jan 6th, 2026) 
-            % ========================================================
-            % Rossby radius interpolant handles
-            % ========================================================
-            % Safe wrapper (vectorized in k)
-            
-            self.Lr2 = @(k,j) self.Lr2Interpolant(j .* ones(size(k)), k );
-            %self.Lr2  = @(k,j) self.Lr2Interpolant(j, k);
+            % Original formulation with the ratio of deformation radii.
             kstar2 = @(k,j) 1 ./ self.Lr2(k,j);
 
             % ========================================================
@@ -798,6 +780,9 @@ classdef InternalGravityWaveSpectrum < handle
             % ========================================================
             S_normalized = self.normalizeSpectrum(S_unnorm);
             S = @(k,jInd) p.A * S_normalized(k,jInd);
+            if nargout > 1
+                binEnergy = self.amplitudesWithSpectrum(S,false);
+            end
         
         end
 
@@ -957,8 +942,8 @@ classdef InternalGravityWaveSpectrum < handle
             spectra(end+1) = struct( ...
                 'Name', 'generalSpectrum', ...
                 'Type', 'generic', ...
-                'Description', 'General separable k–j spectrum with tunable slopes and reference mode.', ...
-                'Parameters', '{{j_star, slope_j, slope_k, A}}' );
+                'Description', 'Mode-number spectrum with the non-hydrostatic Jacobian or the original radius weighting.', ...
+                'Parameters', '{{j_star, slope_j, slope_k, A, formulation}}' );
         
             spectra(end+1) = struct( ...
                 'Name', 'frequencyLocalizedSpectrum', ...
@@ -1658,6 +1643,11 @@ classdef InternalGravityWaveSpectrum < handle
         end
 
     end
+end
+
+function energy = referenceEnergy()
+% GM reference energy per unit density, in cubic meters per second squared.
+energy = (1.3e3)^3 * (5.2e-3)^2 * 6.3e-5;
 end
 
     

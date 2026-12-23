@@ -58,13 +58,13 @@ igwExp = InternalGravityWaveSpectrum( ...
     N2funcExp, LzExp, ...
     nModes=nModes, nK=nK, latitude=latExp);
 
-SExp = igwExp.generalSpectrum( ...
+[~,binEnergy] = igwExp.generalSpectrum( ...
     j_star=3, ...
     slope_j=1, ...
     slope_k=1, ...
     A=1);
 
-igwExp.assignEnergySpectrum(SExp);
+igwExp.assignEnergySpectrum(binEnergy);
 
 zvect = linspace(-LzExp, 0, 1000);
 
@@ -146,7 +146,9 @@ paperFigures45(models);
 
 The frequency and horizontal-wavenumber spectra use 128 vertical modes and
 256 radial wavenumbers spanning 2000 km to 100 m. The models and exported
-figures are cached under `data/`.
+figures are cached under `data/`. The `modeNumber/` subdirectories keep the
+revised spectra separate from earlier results. The companion repository's
+`reproduceRevisedSpectra` runs Figures 3–6 together.
 
 For the two-band towed slope and strain comparison with Vladoiu et al. (2022),
 run `exampleRestrictedRadial.m`. Its defaults use 128 vertical modes and 300
@@ -157,14 +159,14 @@ The optional `atlasFile` variable above also applies to this script.
 
 ## Spectral Functions
 
-The toolbox assigns energy using a spectrum function handle `S(K,j)`. The default workflow uses `generalSpectrum`, which provides tunable slopes in horizontal wavenumber and vertical mode:
+The default `generalSpectrum` uses vertical mode number and includes the non-hydrostatic Jacobian when integrating energy over each horizontal wavenumber bin. Its second output can be assigned directly.
 
 ```matlab
-S = igw.generalSpectrum(j_star=3, slope_j=1, slope_k=1, A=1);
-igw.assignEnergySpectrum(S);
+[S,binEnergy] = igw.generalSpectrum(j_star=3, slope_j=1, slope_k=1, A=1);
+igw.assignEnergySpectrum(binEnergy);
 ```
 
-You can also provide a custom spectrum function handle, for example from a region-specific characterization of the internal-wave field. The spectrum is normalized and integrated over the model's wavenumber bands before energy is assigned to each `(K,j)` bin.
+The first output is the density `S(K,j)`. To reproduce the original deformation-radius weighting, pass `formulation="radius"` to `generalSpectrum`. You can also pass a custom density to `assignEnergySpectrum`, which integrates it over each wavenumber bin.
 
 Available spectrum tools include:
 
