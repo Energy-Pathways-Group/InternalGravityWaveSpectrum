@@ -2,12 +2,12 @@ function paperFigures45(models)
 % Regenerate the manuscript frequency and horizontal-wavenumber figures.
 % With no argument, load or compute the three paper models. Passing the
 % models from example.mlx also allows plotting a freshly assigned spectrum.
-% The original GM reference formulas and plotting conventions are from
+% The original plotting conventions are from
 % NonHydrostaticInternalWaves/src/Paper_figures_fixed.mlx.
 
 cacheDirectory = fullfile('data','paperFigures45_K2000km_100m_nK256_nJ128');
 if ~isfolder(cacheDirectory), mkdir(cacheDirectory); end
-spectraFile = fullfile(cacheDirectory,'spectra.mat');
+spectraFile = fullfile(cacheDirectory,'spectraVarianceDensity.mat');
 if nargin == 0 && isfile(spectraFile)
     saved = load(spectraFile,'spectra','gm');
     spectra = saved.spectra;
@@ -40,17 +40,27 @@ function spectra = calculateSpectra(models)
         spectra(s).depths = depths;
         spectra(s).Kcpm = model.KRadialLog/(2*pi);
         omega = model.omegaVector;
-        spectra(s).frequencyCPD = omega*86400/(2*pi);
+        dOmega = omega(2)-omega(1);
+        dCPD = dOmega*86400/(2*pi);
+        frequencyBin = discretize(model.omega,[omega,omega(end)+dOmega]);
+        spectra(s).frequencyCPD = (omega+dOmega/2)*86400/(2*pi);
         spectra(s).Ncpd = sqrt(max(model.N2(depths),0))*86400/(2*pi);
         spectra(s).horizontal = zeros(numel(model.KRadialLog),numel(depths),3);
         spectra(s).frequency = zeros(numel(omega),numel(depths),3);
         for c = 1:numel(components)
+            % Use the same depth interpolation at each K as the radial spectrum.
+            energy = zeros(numel(depths),model.nModes,model.nK);
+            for iK = 1:model.nK
+                energy(:,:,iK) = interp1(model.zPerMode(:,iK),model.(components{c})(:,:,iK),depths(:));
+            end
             for d = 1:numel(depths)
                 h = model.energyAtHorizontalWavenumber(depths(d),components{c});
-                w = model.energyAtFrequencies(depths(d),components{c},omegaVector=omega);
+                w = accumarray(frequencyBin(:),reshape(energy(d,:,:),[],1),[numel(omega),1]);
                 assert(all(isfinite(h)) && all(isfinite(w)), 'Spectrum contains nonfinite values.');
-                spectra(s).horizontal(:,d,c) = h(:)*1e4*2*pi;
-                spectra(s).frequency(:,d,c) = w(:)*1e4;
+                % Convert energy per radian/m to variance per cycle/m.
+                spectra(s).horizontal(:,d,c) = 2*h(:)*1e4*2*pi;
+                % Convert bin energy to variance per cycle/day in cm^2 s^-2.
+                spectra(s).frequency(:,d,c) = 2*1e4*w/dCPD;
             end
         end
     end
@@ -81,12 +91,10 @@ function gm = gmReference(exponentialModel)
         sum(modalWeight.*omegaWaveSquared./omegaSquared,2)];
 
     omega = linspace(1.01*f,0.01,1000).';
-    B = f./(omega.*sqrt(omega.^2-f^2));
+    B = (2/pi)*f./(omega.*sqrt(omega.^2-f^2));
     gm.frequencyCPD = omega*86400/(2*pi);
-    % Preserve the reference scaling in the original withN frequency plot.
-    gm.frequency = [1e-3*B.*(1+f^2./omega.^2), ...
-        9e1*B.*(omega.^2-f^2), ...
-        7e-4*B.*(1-f^2./omega.^2)];
+    % Equation (15) per cycle/day, with displacement weighted by N^2.
+    gm.frequency = 1e4*(2*pi/86400)*localEnergy*B.*[1+f^2./omega.^2, (omega.^2-f^2)/N^2, 1-f^2./omega.^2];
 end
 
 function drawFigure(spectra,gm,domain,outputDirectory)
@@ -97,25 +105,21 @@ function drawFigure(spectra,gm,domain,outputDirectory)
     if strcmp(domain,'frequency')
         xField = 'frequencyCPD';
         xLabel = 'Frequency [cpd]';
-        units = ' [cm$^2$ s$^{-2}$]';
+        units = ' [cm$^2$ s$^{-2}$ cpd$^{-1}$]';
         xLimits = [1,110];
         xTicks = [1,10,100];
-        yLimits = {[1e-8,1e2],[1e-4,2e-2],[5e-4,5.1]};
-        yTicks = {10.^(-8:2:2),10.^(-4:-2),10.^(-3:0)};
+        yLimits = {[1e-8,1e3],[1e-4,1],[5e-4,1e1]};
+        yTicks = {10.^(-8:2:2),10.^(-4:0),10.^(-3:1)};
         filename = 'FrequencySpectrum_allStations_NE_Pacific';
-        % Saved frequency-bin energies use 1e4 SI-to-cm^2 conversion.
-        % The published frequency figure used 1e3 for the plotted values.
-        modelPlotScale = 0.1;
     else
         xField = 'Kcpm';
         xLabel = 'Horizontal wavenumber [cpm]';
         units = ' [cm$^2$ s$^{-2}$ cpm$^{-1}$]';
         xLimits = [5e-7,1e-2];
         xTicks = [1e-6,1e-4,1e-2];
-        yLimits = {[1e-2,1e7],[1e-4,1e3],[1e-2,1e6]};
+        yLimits = {[1e-2,1e7],[1e-4,2e3],[1e-2,1e6]};
         yTicks = {[1e-2,1,1e2,1e4,1e6,1e7],[1e-4,1e-2,1,1e2,1e3],10.^(-2:2:6)};
         filename = 'Figure4-HorizontalSpec_NE_Pacific';
-        modelPlotScale = 1;
     end
 
     fig = figure('Color','w','Units','centimeters','Position',[1,1,9,18], ...
@@ -130,7 +134,7 @@ function drawFigure(spectra,gm,domain,outputDirectory)
         hold(ax,'on')
         for s = 1:3
             for d = 1:2
-                curve = loglog(ax,spectra(s).(xField),modelPlotScale*spectra(s).(domain)(:,d,c), ...
+                curve = loglog(ax,spectra(s).(xField),spectra(s).(domain)(:,d,c), ...
                     'Color',colors(s,:),'LineWidth',lineWidths(d));
                 if c == 1
                     i = 2*(s-1)+d;
